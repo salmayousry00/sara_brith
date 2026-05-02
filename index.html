@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Birthday Challenge for Sara 🎁</title>
+    <style>
+        :root {
+            --pink-bg: #ffebee;
+            --chat-bubble: #ffffff;
+            --my-bubble: #ff80ab;
+            --accent: #ff4081;
+            --penalty-color: #ff5252;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--pink-bg);
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* --- شاشة اللعبة --- */
+        #game-screen {
+            display: flex; flex-direction: column; align-items: center;
+            height: 100vh; width: 100%; position: relative;
+            background: linear-gradient(135deg, #ffafbd 0%, #ffc3a0 100%);
+        }
+
+        .progress-container {
+            width: 80%; height: 18px; background: rgba(255,255,255,0.4); 
+            border-radius: 10px; margin-top: 25px; overflow: hidden; z-index: 10;
+            border: 2px solid white; position: relative;
+        }
+        #progress-bar { width: 0%; height: 100%; background: #4CAF50; transition: width 0.3s, background-color 0.2s; }
+        .penalty-flash { background-color: var(--penalty-color) !important; }
+
+        .game-area { position: relative; width: 100%; height: 85vh; }
+        
+        .falling-item {
+            position: absolute; font-size: 2.5rem; user-select: none;
+            animation: fall linear forwards; z-index: 5;
+        }
+        @keyframes fall { from { transform: translateY(-10vh); } to { transform: translateY(105vh); } }
+
+        #player-character {
+            position: absolute; 
+            bottom: 3vh; 
+            left: 50%; 
+            transform: translateX(-50%);
+            width: 110px;
+            z-index: 10;
+        }
+        #player-character img { width: 100%; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.2)); }
+
+        .wobble { animation: wobbleAnim 0.3s infinite; }
+        @keyframes wobbleAnim {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            25% { transform: translateX(-50%) rotate(-5deg); }
+            75% { transform: translateX(-50%) rotate(5deg); }
+        }
+
+        /* --- شاشة الشات --- */
+        #chat-screen {
+            display: none; height: 100vh; width: 100%;
+            background: #f7f7f7; flex-direction: column;
+        }
+
+        .chat-header {
+            background: white; padding: 15px; display: flex; align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-bottom: 1px solid #eee;
+        }
+        .profile-pic { width: 45px; height: 45px; background: #ddd; border-radius: 50%; margin-left: 10px; overflow: hidden; }
+        .profile-pic img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .user-info { text-align: right; }
+        .user-info .name { font-weight: bold; font-size: 1rem; color: #333; }
+        .user-info .status { font-size: 0.8rem; color: var(--accent); height: 1rem; }
+
+        #chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+        .msg {
+            max-width: 85%; padding: 15px 20px; border-radius: 18px;
+            font-size: 1rem; line-height: 1.6; animation: popIn 0.3s ease-out;
+            white-space: pre-wrap; word-wrap: break-word;
+        }
+        .msg.received { background: var(--chat-bubble); align-self: flex-start; border-bottom-right-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .msg.sent { background: var(--my-bubble); color: white; align-self: flex-end; border-bottom-left-radius: 4px; }
+
+        /* ستايل فويس الواتس */
+        .voicemail-bubble {
+            display: flex; align-items: center; background: white;
+            padding: 8px 12px; border-radius: 20px 20px 5px 20px;
+            gap: 10px; width: 220px; align-self: flex-end;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 10px;
+            animation: popIn 0.3s ease-out;
+        }
+        .play-circle {
+            width: 35px; height: 35px; background: var(--my-bubble);
+            border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; color: white; cursor: pointer;
+            font-size: 1.2rem; flex-shrink: 0;
+        }
+        .voice-wave { flex-grow: 1; height: 3px; background: #eee; border-radius: 2px; position: relative; }
+        .voice-progress { position: absolute; height: 100%; width: 0%; background: var(--my-bubble); border-radius: 2px; }
+        .voice-time { font-size: 0.7rem; color: #999; min-width: 30px; }
+
+        .typing-dots span { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; display: inline-block; animation: blink 1.4s infinite both; margin: 0 1px; }
+        @keyframes blink { 0%, 80%, 100% { opacity: 0; } 40% { opacity: 1; } }
+
+        #final-btn { display: none; margin: 20px auto; padding: 12px 40px; background: var(--accent); color: white; border: none; border-radius: 25px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<audio id="birthday-voice" src="ssstik.io_1777761129073.mp3"></audio>
+
+<div id="game-screen">
+    <div class="progress-container"><div id="progress-bar"></div></div>
+    <div class="game-area" id="game-area">
+        <h3 id="game-title" style="color: white; margin-top: 20px; text-shadow: 1px 1px 4px rgba(0,0,0,0.2); text-align: center;">
+            اجمعي 19 هدية 🎁 (اي حاجه غير الهديه بتنقص واحد 1 ⚠️)
+        </h3>
+        <div id="player-character">
+            <img src="Gemini_Generated_Image_m92jqum92jqum92j.png" alt="SARA">
+        </div> 
+    </div>
+</div>
+
+<div id="chat-screen">
+    <div class="chat-header">
+        <div class="profile-pic"><img src="WhatsApp Image 2025-10-17 at 05.56.05_6ff0e561.jpg"></div>
+        <div class="user-info">
+            <div class="name">صاحبتك اللي بتحبك ❤️</div>
+            <div class="status" id="status-text"></div>
+        </div>
+    </div>
+    <div id="chat-messages"></div>
+    <button id="final-btn" onclick="location.reload()">لعبة تانية؟ 🎮</button>
+</div>
+
+<script>
+    let score = 0;
+    const goal = 19;
+    const gameArea = document.getElementById('game-area');
+    const playerCharacter = document.getElementById('player-character');
+    const progressBar = document.getElementById('progress-bar');
+    const gameScreen = document.getElementById('game-screen');
+    const chatScreen = document.getElementById('chat-screen');
+    const statusText = document.getElementById('status-text');
+    const chatMessages = document.getElementById('chat-messages');
+    const audio = document.getElementById('birthday-voice');
+
+    function handleMove(e) {
+        let x = (e.type === 'mousemove') ? e.clientX : e.touches[0].clientX;
+        let leftPos = x;
+        if (leftPos < 60) leftPos = 60;
+        if (leftPos > window.innerWidth - 60) leftPos = window.innerWidth - 60;
+        playerCharacter.style.left = leftPos + 'px';
+        playerCharacter.classList.add('wobble');
+        clearTimeout(window.moveTimeout);
+        window.moveTimeout = setTimeout(() => playerCharacter.classList.remove('wobble'), 100);
+    }
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('touchmove', handleMove);
+
+    function createItem() {
+        if (score >= goal) return;
+        const item = document.createElement('div');
+        item.className = 'falling-item';
+        const isGift = Math.random() < 0.4; 
+        item.innerText = isGift ? '🎁' : ['🎈', '✨', '💖', '🌸'][Math.floor(Math.random()*4)];
+        item.setAttribute('data-gift', isGift);
+        item.style.left = (Math.random() * 85) + 'vw';
+        const duration = Math.random() * 2 + 3;
+        item.style.animationDuration = duration + 's';
+        gameArea.appendChild(item);
+        setTimeout(() => { if(item.parentNode) item.remove(); }, duration * 1000);
+    }
+    const gameInterval = setInterval(createItem, 550);
+
+    const collisionInterval = setInterval(() => {
+        if (score >= goal) {
+            clearInterval(collisionInterval); clearInterval(gameInterval);
+            setTimeout(startChat, 800); return;
+        }
+        const items = document.querySelectorAll('.falling-item');
+        const pRect = playerCharacter.getBoundingClientRect();
+        items.forEach(item => {
+            const iRect = item.getBoundingClientRect();
+            if (iRect.bottom > pRect.top && iRect.top < pRect.bottom && iRect.right > pRect.left && iRect.left < pRect.right) {
+                if (item.getAttribute('data-gift') === 'true') {
+                    score++;
+                    updateUI();
+                } else {
+                    if (score > 0) {
+                        score -= 1; 
+                        triggerPenaltyEffect();
+                    }
+                }
+                item.remove();
+            }
+        });
+    }, 50);
+
+    function updateUI() {
+        progressBar.style.width = (score / goal * 100) + '%';
+        document.getElementById('game-title').innerText = `هدايا سارة: ${score} من ${goal} 🎁`;
+    }
+
+    function triggerPenaltyEffect() {
+        updateUI();
+        progressBar.classList.add('penalty-flash');
+        setTimeout(() => progressBar.classList.remove('penalty-flash'), 200);
+    }
+
+    const messages = [
+        { type: 'sent', text: 'عاش يا سارة! الـ 19 هدية وصلوا بالسلامة 😂🎁' },
+        { type: 'sent', text: 'كبرتي و  بقا عندك 19 سنه ياه لسا فاكره بس يلا مش موضوعنا 😂' },
+        { type: 'sent', text: 'موضوعنا دلوقت عن  عيد ميلاد اعز صحبه عندي ' },
+        { type: 'sent', text: 'بصي بقى.. لو قعدت أتكلم من هنا لهناك الكلام مش هيوفي ولا هيكفي معزتك في قلبي بجد..' },
+        { type: 'sent', text: 'كل اللي أقدر أقوله إنك من أعز الناس على قلبي، ومهما عدى الوقت وكترت المسافات بتفضلي زي ما أنتي، معزتك مبتقلش ولا ارتياحي معاكي بيتغير.' },
+        { type: 'sent', text: 'هي حاجة ثابتة سبحان الله، لا المسافات بتأثر ولا قلة كلامنا وانشغالنا بيأثروا.. بتفضلي أنتي صحبتي اللي لو فتحت واتكلمت معاها كأنها أختي بالظبط.' },
+        { type: 'sent', text: 'الشعور اللي بحسه معاكي باختصار هو "شعور ارتياح مش حرب".. أنا زي ما أنا وأنتي زي ما أنتي، مش مضطرة أغير حاجة عشان أكون معاكي.' },
+        { type: 'sent', text: 'عشان كده بحبك، ومهما طال الوقت بتفضلي زي ما أنتي في قلبي. كل سنة وأنتي طيبة، وكل سنة وأنتي معايا، وكل سنة وإحنا صحاب.. ربنا يخليكي ليا! ❤️✨' },
+        { type: 'voice', text: 'فويس نوت.. اسمعي 🎙️' }
+    ];
+
+    function startChat() {
+        gameScreen.style.display = 'none';
+        chatScreen.style.display = 'flex';
+        showNextMessage(0);
+    }
+
+    function showNextMessage(index) {
+        if (index >= messages.length) {
+            statusText.innerText = 'متصل الآن';
+            document.getElementById('final-btn').style.display = 'block';
+            return;
+        }
+        statusText.innerHTML = 'يكتب الآن<span class="typing-dots"><span></span><span></span><span></span></span>';
+        
+        const typingTime = (index > 2) ? 3000 : 1500;
+
+        setTimeout(() => {
+            const msgData = messages[index];
+            
+            if (msgData.type === 'voice') {
+                const voiceDiv = document.createElement('div');
+                voiceDiv.className = 'voicemail-bubble';
+                voiceDiv.innerHTML = `
+                    <div class="play-circle" id="play-icon">▶</div>
+                    <div class="voice-wave"><div class="voice-progress" id="voice-bar"></div></div>
+                    <div class="voice-time" id="voice-timer">0:00</div>
+                `;
+                voiceDiv.onclick = function() {
+                    const icon = document.getElementById('play-icon');
+                    const bar = document.getElementById('voice-bar');
+                    const timer = document.getElementById('voice-timer');
+                    if (audio.paused) { audio.play(); icon.innerText = '⏸'; } 
+                    else { audio.pause(); icon.innerText = '▶'; }
+                    audio.ontimeupdate = () => {
+                        const p = (audio.currentTime / audio.duration) * 100;
+                        bar.style.width = p + '%';
+                        let m = Math.floor(audio.currentTime / 60);
+                        let s = Math.floor(audio.currentTime % 60);
+                        timer.innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+                    };
+                    audio.onended = () => { icon.innerText = '▶'; bar.style.width = '0%'; timer.innerText = '0:00'; };
+                };
+                chatMessages.appendChild(voiceDiv);
+            } else {
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `msg ${msgData.type}`;
+                msgDiv.innerText = msgData.text;
+                chatMessages.appendChild(msgDiv);
+            }
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            statusText.innerText = 'متصل الآن';
+            setTimeout(() => showNextMessage(index + 1), 1500);
+        }, typingTime);
+    }
+</script>
+
+</body>
+</html>
